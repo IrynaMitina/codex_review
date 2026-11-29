@@ -189,6 +189,37 @@ Anyone with that link can download the file without signing in:
 curl -fsS "$API_URL$SHARED_URL"
 ```
 
+### Test shared link expiration with curl
+
+Run `alembic upgrade head` before starting the updated API. Use the
+`API_URL`, `FILE_ID`, and `ALICE_TOKEN` from the examples above with a file
+that Alice owns. Run this scenario before deleting the file.
+
+Set `expires_in_seconds` to a positive integer in the JSON request body.
+Omitting the body or the field gives the link a 60-second lifetime.
+Existing links also expire 60 seconds after their original creation time.
+Each first download prints the file contents. After the wait, curl reports HTTP 404.
+
+```bash
+SHORT_URL=$(curl -fsS -X POST "$API_URL/api/v1/drive/files/$FILE_ID/shared-links" \
+  -H "Authorization: Bearer $ALICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"expires_in_seconds": 3}' \
+  | python -c "import sys,json; print(json.load(sys.stdin)['download_url'])")
+
+curl -fsS "$API_URL$SHORT_URL"
+sleep 4
+curl -fsS "$API_URL$SHORT_URL"
+
+DEFAULT_URL=$(curl -fsS -X POST "$API_URL/api/v1/drive/files/$FILE_ID/shared-links" \
+  -H "Authorization: Bearer $ALICE_TOKEN" \
+  | python -c "import sys,json; print(json.load(sys.stdin)['download_url'])")
+
+curl -fsS "$API_URL$DEFAULT_URL"
+sleep 61
+curl -fsS "$API_URL$DEFAULT_URL"
+```
+
 Delete the file as Alice:
 
 ```bash

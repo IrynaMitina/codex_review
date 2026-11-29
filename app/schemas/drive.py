@@ -1,5 +1,5 @@
 # app/schemas/drive.py
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class FolderCreate(BaseModel):
@@ -43,6 +43,13 @@ class PermissionRead(BaseModel):
     role: str
 
     model_config = {"from_attributes": True}
+
+
+DEFAULT_SHARED_LINK_TTL_SECONDS = 60
+
+
+class SharedLinkCreate(BaseModel):
+    expires_in_seconds: int = Field(default=DEFAULT_SHARED_LINK_TTL_SECONDS, strict=True, gt=0, le=2_147_483_647)
 
 
 class SharedLinkRead(BaseModel):
