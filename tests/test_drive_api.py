@@ -1,4 +1,8 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
+
+from app.services import shared_links
 
 
 async def get_token(client, email: str, password: str) -> str:
@@ -146,7 +150,18 @@ async def test_delete_file(client, temp_storage):
 
 
 @pytest.mark.asyncio
-async def test_owner_can_create_public_shared_link(client, temp_storage):
+@pytest.mark.parametrize(
+    ("body", "lifetime"), [({}, 60), ({"json": {"expires_in_seconds": 5}}, 5)]
+)
+async def test_owner_can_create_public_shared_link(client, temp_storage, monkeypatch, body, lifetime):
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(shared_links, "datetime", Clock)
     alice_token = await get_token(client, "alice@example.com", "alice123")
 
     folder_response = await client.post(
@@ -165,15 +180,20 @@ async def test_owner_can_create_public_shared_link(client, temp_storage):
     link_response = await client.post(
         f"/api/v1/drive/files/{file_id}/shared-links",
         headers={"Authorization": f"Bearer {alice_token}"},
+        **body,
     )
 
     assert link_response.status_code == 201
     download_url = link_response.json()["download_url"]
     assert download_url.startswith("/api/v1/drive/shared-links/")
 
+    now += timedelta(seconds=lifetime - 1)
     public_response = await client.get(download_url)
     assert public_response.status_code == 200
     assert public_response.content == b"public content"
+
+    now += timedelta(seconds=1)
+    assert (await client.get(download_url)).status_code == 404
 
 
 @pytest.mark.asyncio

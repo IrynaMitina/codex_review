@@ -22,4 +22,6 @@ class SharedLink(Base):
         nullable=False,
     )
 
+    expires_in_seconds: Mapped[int] = mapped_column(server_default="60", nullable=False)
+
     file: Mapped["File"] = relationship(back_populates="shared_links")
